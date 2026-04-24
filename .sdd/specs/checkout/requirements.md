@@ -21,15 +21,17 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 2. While el usuario ha iniciado sesión mediante un token válido, the Checkout Service shall precargar la dirección de envío predeterminada y el método de pago preferido.
 3. When el usuario decide cambiar la dirección de envío durante el checkout, the Checkout Service shall permitir la selección de otras direcciones guardadas o la creación de una nueva.
 4. The Checkout Service shall permitir al usuario guardar una dirección nueva o actualizada como predeterminada directamente desde el flujo de checkout, sin necesidad de navegar a la configuración del perfil.
-5. The Checkout Service shall mostrar el historial de puntos o recompensas aplicables antes de la confirmación final del pago.
+5. If la dirección de perfil es actualizada desde el checkout, the User Service shall enviar un correo informativo de seguridad al usuario confirmando el cambio.
+6. The Checkout Service shall mostrar el historial de puntos o recompensas aplicables antes de la confirmación final del pago.
 
 ### Requirement 3: Procesamiento y Confirmación de Pedido
 **Objective:** Como cliente, quiero recibir una confirmación clara tras mi compra, para tener constancia de que mi pedido ha sido procesado correctamente.
 
 #### Acceptance Criteria
-1. When el pago es procesado exitosamente, the Checkout Service shall generar un número de pedido único y mostrar una página de confirmación.
-2. If el pago es rechazado por la pasarela, then the Checkout Service shall mostrar un mensaje de error descriptivo y permitir al usuario intentar con otro método de pago.
-3. The Checkout Service shall enviar un correo electrónico de confirmación de pedido al finalizar la transacción exitosamente.
+1. When el pago es procesado exitosamente, the Checkout Service shall generar un número de pedido único basado en UUID v4 y mostrar una página de confirmación.
+2. The Checkout System shall validar que solo el propietario de la orden (o el invitado mediante token firmado) pueda acceder a la página de confirmación del pedido (IDOR protection).
+3. If el pago es rechazado por la pasarela, then the Checkout Service shall mostrar un mensaje de error descriptivo y permitir al usuario intentar con otro método de pago.
+4. The Checkout Service shall enviar un correo electrónico de confirmación de pedido al finalizar la transacción exitosamente.
 
 ### Requirement 4: Rendimiento y Experiencia de Usuario
 **Objective:** Como usuario, quiero que el proceso de checkout sea rápido y eficiente, para evitar la frustración y el abandono del carrito.
@@ -41,6 +43,7 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 4. The Backend API shall responder a las solicitudes de procesamiento de pedido en un tiempo máximo de 5 segundos.
 5. While el proceso de checkout está en curso, the Frontend shall mostrar indicadores de progreso y retroalimentación visual al usuario para mantenerlo informado.
 6. The Backend API shall implementar un límite de tasa (rate limiting) de 100 peticiones por IP por minuto para proteger el endpoint de checkout contra abusos.
+7. The Frontend shall limpiar inmediatamente todos los datos del checkout almacenados en `sessionStorage` tras una confirmación de pago exitosa o cierre de sesión.
 
 ### Requirement 5: Robustez y Casos de Borde
 **Objective:** Como sistema, quiero manejar situaciones excepcionales de forma segura, para garantizar la integridad de las transacciones y la satisfacción del usuario.
@@ -76,5 +79,11 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 1. The Frontend shall integrar Stripe Elements para la captura segura de datos de pago.
 2. The Checkout Service shall implementar el flujo de Stripe Payment Intents para gestionar la autorización y captura de fondos.
 3. The Frontend shall manejar automáticamente el desafío de 3D Secure mediante el SDK de Stripe cuando el banco emisor lo requiera.
-4. While la autenticación 3D Secure está en curso, the Frontend shall mostrar un estado de "Procesando Verificación" para evitar el abandono del usuario.
-5. The Checkout Service shall manejar webhooks de Stripe para recibir notificaciones asíncronas sobre el estado de los pagos una vez completada la autenticación 3DS.
+4. The Checkout Service shall verificar obligatoriamente la firma digital de todos los Webhooks entrantes de Stripe para prevenir la suplantación de eventos de pago (Spoofing).
+
+### Requirement 9: Seguridad y Privacidad de Datos
+**Objective:** Como sistema, quiero proteger la información sensible de los usuarios y garantizar la trazabilidad segura, para cumplir con estándares de seguridad y privacidad.
+
+#### Acceptance Criteria
+1. The Logging Service shall enmascarar automáticamente datos sensibles (PII) como nombres, correos electrónicos y direcciones completas antes de persistir cualquier log de error o trazabilidad.
+2. The API shall utilizar UUIDs v4 para todos los identificadores de recursos públicos (Orders, Payments) para evitar ataques de enumeración e IDOR.

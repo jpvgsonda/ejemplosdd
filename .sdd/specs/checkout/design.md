@@ -1,15 +1,15 @@
 # Technical Design - Checkout
 
 ## Overview
-Este diseño técnico describe la implementación del proceso de Checkout para la plataforma, soportando flujos para usuarios invitados y registrados bajo una arquitectura unificada que prioriza el rendimiento y la seguridad (SCA/3DS).
+Este diseño técnico describe la implementación del proceso de Checkout para la plataforma, soportando flujos para usuarios invitados y registrados bajo una arquitectura unificada que prioriza el rendimiento y la seguridad avanzada (Zero Trust Principles).
 
-**Purpose**: Facilitar la finalización de compras de forma rápida y segura mediante la integración nativa de Stripe y el soporte para autenticación 3D Secure.
-**Users**: Usuarios invitados y clientes registrados con cuentas activas.
+**Purpose**: Facilitar la finalización de compras de forma rápida y segura mediante la integración nativa de Stripe, soporte para 3D Secure y protección contra ataques de enumeración y suplantación.
 
 ### Goals
 - Implementar un flujo de checkout que se complete en menos de 60 segundos totales (4.1, 4.2).
-- Garantizar el cumplimiento de Strong Customer Authentication (SCA) mediante 3D Secure nativo (8.3, 8.4).
-- Integrar Stripe de forma segura mediante Payment Intents (8.2).
+- Garantizar el cumplimiento de SCA mediante 3D Secure (8.3).
+- Proteger el sistema contra ataques IDOR y Webhook Spoofing (3.2, 8.4).
+- Asegurar el cumplimiento de privacidad mediante el enmascaramiento de datos sensibles en logs (9.1).
 
 ## Architecture
 
@@ -21,11 +21,12 @@ graph TB
     Action --> Service[Checkout Service]
     Service --> Auth[Auth Middleware - JWT]
     Service --> RateLimit[Rate Limiter Middleware]
+    Service --> LogMask[Secret Masking Middleware]
+    Service --> User[User Profile Service]
     Service --> Tax[Tax Calculation Service]
     Service --> Ship[Shipping & Logistics Service]
     Service --> Stripe[Stripe Adapter]
-    Stripe --> StripeAPI((Stripe API))
-    StripeAPI -- Webhooks --> WebhookHandler[Stripe Webhook Listener]
+    StripeAPI((Stripe API)) -- Webhooks + Signature --> WebhookHandler[Stripe Webhook Listener]
     WebhookHandler --> Service
     Service --> Stock[Stock Validation]
     Service --> DB[(Order Storage)]
@@ -37,57 +38,47 @@ graph TB
     end
 ```
 
-## System Flows
+## Security & Privacy Policy
 
-### Flujo de Pago con 3D Secure (SCA)
+### Webhook Validation
+Se requiere el uso de `stripe.webhooks.constructEvent` utilizando el `STRIPE_WEBHOOK_SECRET` específico del entorno. Cualquier petición con firma inválida debe ser rechazada inmediatamente (400 Bad Request).
 
-```mermaid
-sequenceDiagram
-    participant U as Usuario
-    participant F as Frontend (React 19)
-    participant S as Stripe SDK
-    participant B as Backend
-    participant I as Emisor (Banco)
+### Log Masking Strategy
+El middleware de logging debe filtrar el payload de las peticiones para ocultar los siguientes campos:
+- `first_name`, `last_name`, `email`, `street`, `zip_code`.
+- Reemplazar por `[MASKED]` en logs de producción.
 
-    U->>F: Completa Checkout y Paga
-    F->>B: POST /api/checkout (OrderData)
-    B->>B: Valida Stock, Tax y Envío
-    B->>B: Crea PaymentIntent (Stripe)
-    B-->>F: Retorna client_secret
-    F->>S: confirmPayment(client_secret)
-    S->>I: Verifica Riesgo
-    alt Requiere 3D Secure
-        I-->>S: Solicita Desafío
-        S->>U: Muestra Modal de Autenticación
-        U->>I: Autentica (SMS/App)
-        I-->>S: Éxito
-    end
-    S-->>F: { paymentIntent, error: null }
-    F->>U: Muestra Confirmación (< 60s interaction)
-```
-
-## Requirements Traceability
-
-| Requirement | Summary | Components | Interfaces | Flows |
-|-------------|---------|------------|------------|-------|
-| 8.3 | Desafío 3DS | `Stripe SDK`, `Frontend` | `confirmPayment` | 3DS Flow |
-| 8.4 | Estado Espera | `PaymentSpinner` | UI State | UI Feedback |
+### IDOR Protection
+- Los IDs de órdenes serán **UUID v4**.
+- Al acceder a `/api/orders/:id`, el sistema verificará:
+    1. Si la orden tiene `user_id`, este debe coincidir con el `sub` del JWT.
+    2. Si es una orden de invitado, se requerirá un token de acceso temporal generado al momento de la compra.
 
 ## Components and Interfaces
 
-### Frontend
-
-#### StripeIntegration
-- **3DS Handling**: Uso de `stripe.confirmPayment` o `stripe.confirmCardPayment`. El SDK de Stripe inyecta automáticamente un iframe/modal seguro para el desafío bancario.
-
 ### Backend
 
-#### StripeAdapter
-- **SCA Configuration**: Los Payment Intents se crean con `automatic_payment_methods[enabled]=true` para delegar a Stripe la decisión de cuándo disparar 3DS.
+#### StripeWebhookHandler
+- **Responsabilidad**: Escuchar, validar firmas de Stripe y actualizar estados de orden de forma asíncrona.
+
+#### LogMaskingMiddleware
+- **Responsabilidad**: Interceptar peticiones y respuestas para anonimizar PII antes de enviarlas al proveedor de logs.
+
+## Data Models
+
+### Physical Data Model
+**Orders Table**:
+- `id`: UUID v4 (PK).
+- `user_id`: UUID (FK, Nullable).
+- `guest_access_token`: String (Hash para acceso sin login).
+- `status`: Enum (PENDING, PAID, FAILED, SHIPPED).
+- `subtotal`, `tax_amount`, `shipping_cost`, `total_price`: Decimal.
 
 ## Error Handling
-- **Authentication Failed (8.3)**: Si el usuario falla el desafío 3DS, Stripe retorna un error de tipo `card_error`. El frontend debe permitir al usuario reintentar con la misma u otra tarjeta.
-- **Webhook Conciliation**: Si el usuario cierra el navegador durante el desafío 3DS pero la autenticación fue exitosa en el banco, el Webhook `payment_intent.succeeded` asegurará que la orden se marque como pagada.
+- **Unauthorized Access (IDOR)**: Retorna 403 Forbidden. El mensaje debe ser genérico: "No tienes permiso para acceder a este recurso".
+- **Invalid Webhook Signature**: Retorna 400 Bad Request y registra el fallo como evento de seguridad sospechoso.
 
 ## Testing Strategy
-- **SCA Simulation**: Uso de tarjetas de prueba de Stripe específicas para disparar desafíos 3DS (ej: tarjetas que requieren autenticación) para validar el flujo completo del frontend.
+- **IDOR Testing**: Intentar acceder a una orden de un `user_A` usando el JWT de un `user_B`.
+- **Webhook Spoofing**: Intentar enviar un POST al webhook de Stripe con un payload válido pero sin firma o con firma incorrecta.
+- **Log Verification**: Verificar que los logs de error no contengan correos electrónicos ni direcciones en texto plano.
