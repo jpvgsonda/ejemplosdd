@@ -69,11 +69,12 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 3. When el usuario cambia el método de envío, the Frontend shall actualizar inmediatamente el total acumulado del pedido.
 4. The Checkout System shall requerir la selección de un método de envío válido antes de permitir proceder al pago final.
 
-### Requirement 8: Integración con Stripe
-**Objective:** Como sistema, quiero utilizar Stripe para el procesamiento de pagos, para garantizar transacciones seguras y el cumplimiento de estándares internacionales.
+### Requirement 8: Integración con Stripe y 3D Secure (SCA)
+**Objective:** Como sistema, quiero utilizar Stripe con soporte para 3D Secure, para garantizar transacciones seguras y el cumplimiento de la normativa Strong Customer Authentication (SCA).
 
 #### Acceptance Criteria
-1. The Frontend shall integrar Stripe Elements para la captura segura de datos de pago, asegurando que ninguna información de tarjeta sea procesada directamente por nuestros servidores.
+1. The Frontend shall integrar Stripe Elements para la captura segura de datos de pago.
 2. The Checkout Service shall implementar el flujo de Stripe Payment Intents para gestionar la autorización y captura de fondos.
-3. The Checkout Service shall manejar webhooks de Stripe para recibir notificaciones asíncronas sobre el estado de los pagos (éxito, fallo, reembolso).
-4. Where se requiera autenticación fuerte (SCA/3D Secure), the Frontend shall gestionar las redirecciones y confirmaciones provistas por el SDK de Stripe.
+3. The Frontend shall manejar automáticamente el desafío de 3D Secure mediante el SDK de Stripe cuando el banco emisor lo requiera.
+4. While la autenticación 3D Secure está en curso, the Frontend shall mostrar un estado de "Procesando Verificación" para evitar el abandono del usuario.
+5. The Checkout Service shall manejar webhooks de Stripe para recibir notificaciones asíncronas sobre el estado de los pagos una vez completada la autenticación 3DS.
