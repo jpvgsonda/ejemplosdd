@@ -32,7 +32,7 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 3. The Checkout Service shall enviar un correo electrónico de confirmación de pedido al finalizar la transacción exitosamente.
 
 ### Requirement 4: Rendimiento y Experiencia de Usuario
-**Objective:** Como usuario, quiero que el proceso de checkout sea rápido y eficiente, para evitar la frustración y el abandonment del carrito.
+**Objective:** Como usuario, quiero que el proceso de checkout sea rápido y eficiente, para evitar la frustración y el abandono del carrito.
 
 #### Acceptance Criteria
 1. The Checkout System shall garantizar que el tiempo total desde el inicio del checkout hasta la confirmación final sea inferior a 60 segundos.
@@ -40,6 +40,7 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 3. Where se requieran verificaciones de seguridad externas (ej. 3D Secure), the Checkout System shall excluir el tiempo de espera en sistemas externos del cómputo de los 60 segundos de interacción local.
 4. The Backend API shall responder a las solicitudes de procesamiento de pedido en un tiempo máximo de 5 segundos.
 5. While el proceso de checkout está en curso, the Frontend shall mostrar indicadores de progreso y retroalimentación visual al usuario para mantenerlo informado.
+6. The Backend API shall implementar un límite de tasa (rate limiting) de 100 peticiones por IP por minuto para proteger el endpoint de checkout contra abusos.
 
 ### Requirement 5: Robustez y Casos de Borde
 **Objective:** Como sistema, quiero manejar situaciones excepcionales de forma segura, para garantizar la integridad de las transacciones y la satisfacción del usuario.

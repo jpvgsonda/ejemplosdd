@@ -11,7 +11,7 @@ Este diseño técnico describe la implementación del proceso de Checkout para l
 - Implementar un flujo de checkout que se complete en menos de 60 segundos totales (4.1, 4.2).
 - Garantizar la exactitud en el cálculo de impuestos con alta disponibilidad mediante caching (6.1, 6.4).
 - Permitir la actualización de datos de perfil (direcciones) "in-line" sin abandonar el flujo (2.4).
-- Garantizar tiempos de respuesta de la API de checkout inferiores a 5 segundos (4.4).
+- Asegurar la resiliencia del sistema mediante rate limiting (100 req/IP/min) e idempotencia (4.6, 5.3).
 
 ## Architecture
 
@@ -22,6 +22,7 @@ graph TB
     Client[Frontend React 19] --> Action[Checkout Action]
     Action --> Service[Checkout Service]
     Service --> Auth[Auth Middleware - JWT]
+    Service --> RateLimit[Rate Limiter Middleware]
     Service --> User[User Profile Service]
     Service --> Tax[Tax Calculation Service]
     Tax --> TaxCache[(Tax Rates Cache)]
@@ -44,7 +45,7 @@ graph TB
 | Layer | Choice / Version | Role in Feature | Notes |
 |-------|------------------|-----------------|-------|
 | Frontend | React 19 | UI y Gestión de Acciones | Desglose dinámico de impuestos y envío |
-| Backend | Node.js 20+ | API de Procesamiento | Motor de impuestos con Redis/In-memory Cache |
+| Backend | Node.js 20+ | API de Procesamiento | Rate Limiting: 100 req/IP/min |
 | Data | PostgreSQL | Persistencia de Pedidos | Patrón Shadow User |
 | Validation | Zod | Esquemas de Datos | Validación de stock y tokens |
 
@@ -52,34 +53,17 @@ graph TB
 
 | Requirement | Summary | Components | Interfaces | Flows |
 |-------------|---------|------------|------------|-------|
-| 6.1 | Cálculo Automático Tax | `TaxService` | `calculateTax()` | Flujo de Orden |
+| 4.6 | Rate Limiting | `RateLimitMiddleware` | IP-based counter | Middleware |
 | 6.4 | Caching de Tasas | `TaxService`, `Cache` | `getTaxRate()` | Optimización Performance |
-| 7.1 | Selección Envío | `ShippingSelector` | `getMethods()` | UI Checkout |
 
 ## Components and Interfaces
 
 ### Backend
 
-#### TaxService
-| Field | Detail |
-|-------|--------|
-| Intent | Calcula los impuestos aplicables a la orden con optimización de cache |
-| Requirements | 6.1, 6.4 |
+#### RateLimitMiddleware
+- **Configuración**: 100 peticiones por minuto por dirección IP.
+- **Persistencia**: Uso de cache en memoria o Redis para el contador.
 
-**Contracts**: Service [x]
-
-```typescript
-interface ITaxService {
-  calculateTax(address: ShippingAddress, subtotal: number): Promise<number>;
-  getTaxRateFromCache(region: string): Promise<number | null>;
-}
-```
-
-## Data Models
-
-### Physical Data Model (Extensions)
-**Orders Table**:
-- `tax_amount`: Decimal.
-- `shipping_cost`: Decimal.
-- `subtotal`: Decimal.
-- `total_price`: Decimal.
+## Error Handling
+- **Too Many Requests (4.6)**: Retorna 429. El mensaje debe indicar al usuario que espere un momento antes de reintentar.
+- **Stock Exhausted (5.1)**: Retorna 409 Conflict.

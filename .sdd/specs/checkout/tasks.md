@@ -12,8 +12,8 @@
 - [ ] 1.2 (P) Implementar middleware de validación, JWT y seguridad
   - Crear middleware para detección de tipo de sujeto y validación de JWT Token
   - Implementar lógica de validación de esquemas Zod para la entrada de checkout
-  - Configurar Rate Limiting específico para el endpoint de checkout
-  - _Requirements: 2.1, 4.2, 5.4_
+  - Configurar Rate Limiting de 100 peticiones por IP por minuto para el checkout
+  - _Requirements: 2.1, 4.2, 4.6, 5.4_
 
 - [ ] 2. Servicios de Negocio (Backend)
 - [ ] 2.1 Implementar orquestador de Checkout y Tax Service
