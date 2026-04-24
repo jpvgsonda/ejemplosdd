@@ -9,7 +9,7 @@ Este diseño técnico describe la implementación del proceso de Checkout para l
 
 ### Goals
 - Implementar un flujo de checkout que se complete en menos de 60 segundos totales (4.1, 4.2).
-- Garantizar la exactitud en el cálculo de impuestos y costos de envío (6.1, 7.2).
+- Garantizar la exactitud en el cálculo de impuestos con alta disponibilidad mediante caching (6.1, 6.4).
 - Permitir la actualización de datos de perfil (direcciones) "in-line" sin abandonar el flujo (2.4).
 - Garantizar tiempos de respuesta de la API de checkout inferiores a 5 segundos (4.4).
 
@@ -24,6 +24,7 @@ graph TB
     Service --> Auth[Auth Middleware - JWT]
     Service --> User[User Profile Service]
     Service --> Tax[Tax Calculation Service]
+    Tax --> TaxCache[(Tax Rates Cache)]
     Service --> Ship[Shipping & Logistics Service]
     Service --> Provider[Payment Provider Simulator]
     Service --> Stock[Stock Validation]
@@ -43,7 +44,7 @@ graph TB
 | Layer | Choice / Version | Role in Feature | Notes |
 |-------|------------------|-----------------|-------|
 | Frontend | React 19 | UI y Gestión de Acciones | Desglose dinámico de impuestos y envío |
-| Backend | Node.js 20+ | API de Procesamiento | Integración con Logística |
+| Backend | Node.js 20+ | API de Procesamiento | Motor de impuestos con Redis/In-memory Cache |
 | Data | PostgreSQL | Persistencia de Pedidos | Patrón Shadow User |
 | Validation | Zod | Esquemas de Datos | Validación de stock y tokens |
 
@@ -52,25 +53,25 @@ graph TB
 | Requirement | Summary | Components | Interfaces | Flows |
 |-------------|---------|------------|------------|-------|
 | 6.1 | Cálculo Automático Tax | `TaxService` | `calculateTax()` | Flujo de Orden |
+| 6.4 | Caching de Tasas | `TaxService`, `Cache` | `getTaxRate()` | Optimización Performance |
 | 7.1 | Selección Envío | `ShippingSelector` | `getMethods()` | UI Checkout |
-| 7.2 | Cálculo Costo Envío | `ShippingService` | `calculateShipping()` | Flujo de Orden |
 
 ## Components and Interfaces
 
 ### Backend
 
-#### ShippingService
+#### TaxService
 | Field | Detail |
 |-------|--------|
-| Intent | Gestiona los métodos de entrega y sus costos |
-| Requirements | 7.1, 7.2 |
+| Intent | Calcula los impuestos aplicables a la orden con optimización de cache |
+| Requirements | 6.1, 6.4 |
 
 **Contracts**: Service [x]
 
 ```typescript
-interface IShippingService {
-  getAvailableMethods(address: ShippingAddress): Promise<ShippingMethod[]>;
-  calculateCost(methodId: string, address: ShippingAddress): Promise<number>;
+interface ITaxService {
+  calculateTax(address: ShippingAddress, subtotal: number): Promise<number>;
+  getTaxRateFromCache(region: string): Promise<number | null>;
 }
 ```
 
@@ -79,7 +80,6 @@ interface IShippingService {
 ### Physical Data Model (Extensions)
 **Orders Table**:
 - `tax_amount`: Decimal.
-- `shipping_cost`: Decimal (Nuevo campo).
-- `shipping_method_id`: String (Nuevo campo).
+- `shipping_cost`: Decimal.
 - `subtotal`: Decimal.
-- `total_price`: Decimal (subtotal + tax_amount + shipping_cost).
+- `total_price`: Decimal.

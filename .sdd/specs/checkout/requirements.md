@@ -32,7 +32,7 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 3. The Checkout Service shall enviar un correo electrónico de confirmación de pedido al finalizar la transacción exitosamente.
 
 ### Requirement 4: Rendimiento y Experiencia de Usuario
-**Objective:** Como usuario, quiero que el proceso de checkout sea rápido y eficiente, para evitar la frustración y el abandono del carrito.
+**Objective:** Como usuario, quiero que el proceso de checkout sea rápido y eficiente, para evitar la frustración y el abandonment del carrito.
 
 #### Acceptance Criteria
 1. The Checkout System shall garantizar que el tiempo total desde el inicio del checkout hasta la confirmación final sea inferior a 60 segundos.
@@ -57,6 +57,7 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 1. The Checkout Service shall calcular automáticamente los impuestos aplicables basados en la dirección de envío confirmada por el usuario.
 2. The Frontend shall mostrar un desglose claro del monto de impuestos antes de que el usuario proceda al pago final.
 3. When la dirección de envío es modificada durante el checkout, the Checkout Service shall recalcular instantáneamente los impuestos correspondientes.
+4. The Tax Service shall utilizar un mecanismo de caching para las tasas impositivas por región, garantizando que el tiempo de consulta no impacte el SLA de 5 segundos de la API.
 
 ### Requirement 7: Selección de Envío y Logística
 **Objective:** Como usuario, quiero elegir cómo recibir mi pedido, para ajustar el costo y el tiempo de entrega a mis necesidades.

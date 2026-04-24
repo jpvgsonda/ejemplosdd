@@ -17,10 +17,10 @@
 
 - [ ] 2. Servicios de Negocio (Backend)
 - [ ] 2.1 Implementar orquestador de Checkout y Tax Service
-  - Desarrollar `TaxService` para el cálculo de impuestos por región/dirección
+  - Desarrollar `TaxService` con soporte para Caching (Redis/In-memory) para tasas fiscales
   - Crear orquestador de checkout que integre impuestos, stock y gestión de líneas de pedido
   - Implementar adaptador para simulador de pasarela de pago con soporte para 3DS
-  - _Requirements: 3.1, 5.1, 6.1, 6.3_
+  - _Requirements: 3.1, 5.1, 6.1, 6.3, 6.4_
 
 - [ ] 2.2 (P) Desarrollar lógica diferencial y sincronización de perfil
   - Implementar estrategia de precarga de datos para usuarios registrados mediante JWT
@@ -62,13 +62,13 @@
 
 - [ ] 5. Validación y Optimización Final
 - [ ] 5.1 Ejecutar pruebas de rendimiento y carga
-  - Realizar tests de latencia de API para asegurar respuestas < 5s (incluyendo impuestos y envío)
+  - Realizar tests de latencia de API para asegurar respuestas < 5s (incluyendo impuestos con cache)
   - Optimizar carga de componentes mediante `Suspense` y code splitting
   - Validar flujo total (carro a confirmación) en menos de 60s con red limitada
-  - _Requirements: 4.1, 4.2, 6.1, 7.2_
+  - _Requirements: 4.1, 4.2, 6.1, 6.4, 7.2_
 
 - [ ] 5.2* Verificar cobertura de casos críticos y auditoría financiera
-  - Realizar pruebas unitarias de la lógica de impuestos, envío y "Shadow User"
+  - Realizar pruebas unitarias de la lógica de impuestos (cache miss/hit), envío y "Shadow User"
   - Ejecutar suites de integración para validación de totales (subtotal + tax + shipping = total)
   - Validar integridad de datos en la base de datos tras múltiples fallos de red
   - _Requirements: 1.1, 2.1, 2.4, 5.4, 6.2, 7.4_
