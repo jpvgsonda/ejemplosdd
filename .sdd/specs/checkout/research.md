@@ -1,22 +1,18 @@
 # Research & Design Decisions - Checkout
 
 ## Summary
-- **Feature**: Checkout (Invitados y Registrados)
-- **Discovery Scope**: New Feature / Complex Integration
-- **Key Findings**:
-  - **React 19 Actions**: La arquitectura se basará en acciones nativas de React 19.
-  - **Stripe Payment Intents**: Estándar para SCA y cumplimiento 3DS.
-  - **Twilio SMS Integration**: Se determinó que las confirmaciones SMS deben ser asíncronas para no degradar el SLA de 5s del checkout.
-  - **IDOR Protection**: Uso mandatorio de UUIDs v4 para todos los recursos públicos.
+...
+- **Twilio SMS Integration**: Confirmaciones asíncronas para proteger el SLA.
+- **Apple Pay Integration**: Se utilizará el motor de Stripe para Apple Pay para garantizar "Express Checkout" en un solo toque.
 
 ## Research Log
 
-### Twilio Integration & Async Notifications
-- **Context**: Requerimiento de notificaciones móviles instantáneas.
-- **Findings**: Twilio API tiene una latencia promedio de 500ms-1s. Bloquear la respuesta del checkout esperando el SMS rompería el presupuesto de tiempo.
-- **Implications**: Se implementará un patrón de eventos o Background Job para el envío de notificaciones post-pago.
+### Apple Pay Domain Verification
+- **Context**: Habilitación de Apple Pay en la web.
+- **Findings**: Apple requiere que el dominio sea validado mediante un archivo específico en `.well-known/`. Stripe automatiza gran parte de este flujo si el archivo se sirve correctamente.
+- **Implications**: Se debe asegurar que el servidor de estáticos o el framework web permita servir archivos sin extensiones o en rutas ocultas.
 
 ## Design Decisions
 
-### Decision: Envío Asíncrono de SMS
-- **Rationale**: Mantiene la agilidad del checkout. Si el servicio de SMS está temporalmente caído, el usuario ya tiene su confirmación en pantalla y por email; el SMS puede reintentarse en segundo plano.
+### Decision: Uso de Payment Request Button de Stripe
+- **Rationale**: Provee una interfaz unificada que soporta Apple Pay, Google Pay y Microsoft Pay automáticamente, reduciendo el código personalizado y mejorando la conversión.
