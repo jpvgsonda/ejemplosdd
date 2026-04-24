@@ -87,3 +87,12 @@ Este documento detalla los requerimientos funcionales para el proceso de Checkou
 #### Acceptance Criteria
 1. The Logging Service shall enmascarar automáticamente datos sensibles (PII) como nombres, correos electrónicos y direcciones completas antes de persistir cualquier log de error o trazabilidad.
 2. The API shall utilizar UUIDs v4 para todos los identificadores de recursos públicos (Orders, Payments) para evitar ataques de enumeración e IDOR.
+
+### Requirement 10: Notificación vía SMS (Twilio)
+**Objective:** Como cliente, quiero recibir una confirmación de mi pedido vía SMS, para tener un registro rápido en mi dispositivo móvil.
+
+#### Acceptance Criteria
+1. When la orden es marcada como pagada (PAID), the Notification Service shall enviar un SMS de confirmación al número de teléfono del usuario utilizando Twilio.
+2. The SMS message shall incluir el ID del pedido y el monto total de la transacción.
+3. The Notification Service shall procesar el envío de SMS de forma asíncrona para no afectar el tiempo de respuesta de la API de checkout.
+4. If el envío del SMS falla, the Notification Service shall registrar el error pero no interrumpir la finalización del proceso de compra del usuario.
